@@ -1,0 +1,14 @@
+{
+  "name": "bondstream-fiber",
+  "version": "1.0.0",
+  "description": "BondStream — Trustless Micro-Escrow for $5-$100 Digital Deliveries powered by Nervos Fiber Hold Invoices",
+  "type": "module",
+  "scripts": {
+    "dev": "npx netlify dev",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "@netlify/database": "latest",
+    "pg": "^8.13.1"
+  }
+}

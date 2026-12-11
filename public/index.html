@@ -55,8 +55,8 @@
       <!-- Left: Deals List + Create New Hold Invoice -->
       <aside class="sidebar">
         <div class="side-head">
-          <h2>Active Escrow Channels</h2>
-          <button type="button" class="btn-new" id="openNewDealBtn">+ New Hold Deal</button>
+          <h2>Escrow Channels</h2>
+          <button type="button" class="btn-new" id="openNewDealBtn">+ New Deal</button>
         </div>
         <div class="deal-list" id="dealList"></div>
       </aside>
@@ -117,7 +117,7 @@
         </div>
         <div class="row-2">
           <input type="text" id="dealCorridor" value="Jakarta (ID) → Singapore (SG)" placeholder="Corridor" />
-          <input type="number" id="dealUsd" value="20" min="1" max="500" step="1" required />
+          <input type="number" id="dealUsd" value="20" min="1" max="500" step="1" placeholder="Amount (USD)" aria-label="Amount in USD" required />
         </div>
         <select id="dealAsset">
           <option value="CKB">CKB (Nervos Native Channel)</option>

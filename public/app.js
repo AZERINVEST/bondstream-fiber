@@ -97,6 +97,9 @@ function renderDealList() {
   el.querySelectorAll("[data-deal-id]").forEach((btn) => {
     btn.addEventListener("click", () => {
       state.activeDealId = btn.getAttribute("data-deal-id");
+      if (state.view !== "proof") {
+        window.history.replaceState({}, "", `/deal/${encodeURIComponent(state.activeDealId)}`);
+      }
       renderDealList();
       renderVault();
     });
@@ -106,7 +109,7 @@ function renderDealList() {
 function buildDeliverableSvg(deal) {
   const [c1, c2] = (deal.deliveryPalette || "#10b981,#064e3b").split(",");
   return `
-  <svg class="artwork-svg" viewBox="0 0 800 260" xmlns="http://www.w3.org/2000/svg">
+  <svg class="artwork-svg" viewBox="0 0 800 260" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
     <defs>
       <linearGradient id="g-${esc(deal.id)}" x1="0" y1="0" x2="1" y2="1">
         <stop offset="0%" stop-color="${esc(c2 || "#064e3b")}"/>
@@ -117,8 +120,8 @@ function buildDeliverableSvg(deal) {
     <circle cx="670" cy="60" r="110" fill="${esc(c1 || "#10b981")}" opacity="0.22"/>
     <circle cx="140" cy="220" r="95" fill="${esc(c1 || "#10b981")}" opacity="0.14"/>
     <rect x="34" y="34" width="732" height="192" rx="14" fill="none" stroke="${esc(c1 || "#10b981")}" stroke-opacity="0.45" stroke-width="2"/>
-    <text x="64" y="84" fill="${esc(c1 || "#10b981")}" font-family="JetBrains Mono, monospace" font-size="16" font-weight="700">DELIVERABLE · ${esc(deal.deliveryTitle || "HD_ASSET.svg")}</text>
-    <text x="64" y="132" fill="#f8fafc" font-family="Inter, sans-serif" font-size="28" font-weight="800">${esc(deal.title.slice(0, 44))}</text>
+    <text x="64" y="84" fill="${esc(c1 || "#10b981")}" font-family="JetBrains Mono, monospace" font-size="15" font-weight="700">DELIVERABLE · ${esc(deal.deliveryTitle || "HD_ASSET.svg")}</text>
+    <text x="64" y="132" fill="#f8fafc" font-family="Inter, sans-serif" font-size="24" font-weight="800">${esc(deal.title.slice(0, 40))}${deal.title.length > 40 ? "…" : ""}</text>
     <text x="64" y="170" fill="#cbd5e1" font-family="Inter, sans-serif" font-size="16">Created by ${esc(deal.creatorName)} for ${esc(deal.clientName)}</text>
     <text x="64" y="202" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="13">Corridor: ${esc(deal.corridor)} · Escrow: ${deal.amountUnits.toLocaleString("en-US")} ${esc(deal.asset)}</text>
   </svg>`;
@@ -155,7 +158,7 @@ function renderVault() {
           }
           ${
             isUnlocked
-              ? `<button type="button" class="btn-emerald" id="downloadCleanBtn">⬇ Download Clean Original (.svg)</button>
+              ? `<button type="button" class="btn-emerald" id="downloadCleanBtn">⬇ Download Clean Original</button>
                  <button type="button" class="btn-ghost" id="jumpProofBtn">🔍 Inspect SHA-256 Proof</button>`
               : ""
           }
@@ -168,7 +171,7 @@ function renderVault() {
         <p style="font-size:0.88rem;color:#cbd5e1">Client <strong>${esc(deal.clientName)}</strong> has already locked <strong>${deal.amountUnits.toLocaleString("en-US")} ${esc(deal.asset)}</strong> in a Fiber Hold Invoice. Upload your deliverable below — the client will see a watermarked preview until they release the preimage.</p>
         <form id="deliverForm" class="deliver-form">
           <input type="text" id="delTitle" value="PayKiosk_Icons_v1_HD.svg" placeholder="Deliverable filename" required />
-          <textarea id="delNotes" rows="2" placeholder="Delivery notes for the client">Uploaded all 12 crisp SVG checkout icons. Watermarked until preimage settlement.</textarea>
+          <textarea id="delNotes" rows="3" placeholder="Delivery notes for the client">Uploaded all 12 crisp SVG checkout icons. Watermarked until preimage settlement.</textarea>
           <button type="submit" class="btn-emerald">Upload Watermarked Preview →</button>
         </form>
       </div>`;
@@ -214,7 +217,7 @@ function renderVault() {
         <div class="htlc-row">
           <span class="htlc-lbl">payment_preimage:</span>
           <span class="htlc-val ${deal.preimageRevealed ? "" : "htlc-locked"}">
-            ${deal.preimageRevealed ? `${esc(deal.paymentPreimage)}  (✓ SHA-256 VERIFIED)` : "🔒 WITHHELD ON SERVER UNTIL CLIENT APPROVES SETTLEMENT"}
+            ${deal.preimageRevealed ? `${esc(deal.paymentPreimage)} <span class="verified-pill">✓ SHA-256 VERIFIED</span>` : "🔒 WITHHELD ON SERVER UNTIL CLIENT APPROVES SETTLEMENT"}
           </span>
         </div>
         <div class="htlc-row"><span class="htlc-lbl">Execution Mode:</span><span class="htlc-val">${esc(deal.fiberMode)}</span></div>
@@ -383,6 +386,8 @@ $("verifyForm").addEventListener("submit", async (e) => {
 // Boot
 async function boot() {
   fetchHealth();
+  const dealMatch = window.location.pathname.match(/^\/deal\/([^/]+)/);
+  if (dealMatch?.[1]) state.activeDealId = decodeURIComponent(dealMatch[1]);
   await loadDeals();
   if (window.location.pathname === "/proof") {
     setView("proof");

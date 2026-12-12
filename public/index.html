@@ -20,9 +20,9 @@
       </div>
 
       <nav class="role-tabs" role="tablist" aria-label="Workspace view">
-        <button type="button" class="tab-btn active" data-view="client" id="tabClient">👤 Client Desk</button>
-        <button type="button" class="tab-btn" data-view="creator" id="tabCreator">🎨 Creator Desk</button>
-        <button type="button" class="tab-btn" data-view="proof" id="tabProof">🔍 /proof Ledger</button>
+        <button type="button" class="tab-btn active" data-view="client" id="tabClient">👤 Buyer Workspace</button>
+        <button type="button" class="tab-btn" data-view="creator" id="tabCreator">🎨 Creator Workspace</button>
+        <button type="button" class="tab-btn" data-view="proof" id="tabProof">🔍 Proof Center</button>
       </nav>
 
       <div class="mode-pill" id="modePill" title="Strict Fail-Closed Runtime: Hosted HTLC Sandbox or Live Fiber fnn v0.10.1 RPC">
@@ -61,7 +61,7 @@
         <div class="side-head">
           <h2>Escrow Channels</h2>
           <div class="side-actions">
-            <button type="button" class="btn-demo" id="spawnDemoBtn" title="Spawn a fresh DELIVERED demo deal ready for 1-click approval">⚡ Demo</button>
+            <button type="button" class="btn-demo" id="spawnDemoBtn" title="Spawn a fresh DELIVERED demo deal ready for 1-click approval">⚡ Judge Demo</button>
             <button type="button" class="btn-new" id="openNewDealBtn">+ New</button>
           </div>
         </div>
@@ -101,7 +101,10 @@
       <div class="events-box">
         <div class="events-head">
           <h3>Hosted Sandbox Event Log (PostgreSQL)</h3>
-          <span class="mono-muted" id="eventsCount">0 events</span>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <input type="search" id="proofSearchInput" class="proof-search" placeholder="Filter by Deal ID or RPC method…" aria-label="Filter proof events by Deal ID" />
+            <span class="mono-muted" id="eventsCount">0 events</span>
+          </div>
         </div>
         <div class="events-list" id="eventsList"></div>
       </div>

@@ -206,6 +206,25 @@ function buildProofReceipt(deal) {
   };
 }
 
+function buildTimelineHtml(deal) {
+  const s = deal.status;
+  const cancelled = s === "CANCELLED" || s === "REFUNDED";
+  const step1 = "done";
+  const step2 = s === "AWAITING_PAYMENT" ? "active" : cancelled ? "cancelled" : "done";
+  const step3 = s === "DELIVERED" || s === "SETTLED" ? "done" : s === "FUNDS_HELD" || s === "LOCKED" ? "active" : cancelled ? "cancelled" : "pending";
+  const step4 = s === "SETTLED" ? "done" : s === "DELIVERED" ? "active" : cancelled ? "cancelled" : "pending";
+  const badge = (st, doneTxt, actTxt) =>
+    st === "done" ? `✓ ${doneTxt}` : st === "active" ? `● ${actTxt}` : st === "cancelled" ? "✕ CANCELLED" : "○ PENDING";
+
+  return `
+    <div class="timeline-bar" aria-label="Transaction lifecycle">
+      <div class="tl-step ${step1}"><span class="tl-lbl">1. HOLD INVOICE</span><span class="tl-st">${badge(step1, "OPEN", "OPEN")}</span></div>
+      <div class="tl-step ${step2}"><span class="tl-lbl">2. FIBER PAYMENT</span><span class="tl-st">${badge(step2, "RECEIVED", "AWAITING")}</span></div>
+      <div class="tl-step ${step3}"><span class="tl-lbl">3. DELIVERABLE</span><span class="tl-st">${badge(step3, "SEALED (HKDF)", "WAITING FILE")}</span></div>
+      <div class="tl-step ${step4}"><span class="tl-lbl">4. SETTLEMENT</span><span class="tl-st">${badge(step4, "PAID + UNLOCKED", "AWAITING APPROVE")}</span></div>
+    </div>`;
+}
+
 function renderVault() {
   const deal = state.deals.find((d) => d.id === state.activeDealId);
   const panel = $("vaultPanel");
@@ -304,6 +323,8 @@ function renderVault() {
         <div class="vp-usd">~$${Number(deal.usdEstimate).toFixed(2)} USD · ${deal.settlementMs ? `Settled (${deal.settlementMs}ms)` : "CKB / Fibt"}</div>
       </div>
     </div>
+
+    ${buildTimelineHtml(deal)}
 
     ${stageHtml}
 
@@ -427,6 +448,34 @@ async function runDealAction(dealId, action, extra = {}) {
   }
 }
 
+function renderProofEventsList() {
+  if (!state.proof) return;
+  const q = String($("proofSearchInput")?.value || "").trim().toLowerCase();
+  const filtered = q
+    ? state.proof.events.filter(
+        (ev) =>
+          ev.dealId.toLowerCase().includes(q) ||
+          ev.rpcMethod.toLowerCase().includes(q) ||
+          ev.eventType.toLowerCase().includes(q) ||
+          ev.actor.toLowerCase().includes(q)
+      )
+    : state.proof.events;
+
+  $("eventsCount").textContent = `${filtered.length} of ${state.proof.events.length} sandbox events`;
+  $("eventsList").innerHTML = filtered
+    .map(
+      (ev) => `
+    <div class="ev-card">
+      <div class="ev-top">
+        <span>${esc(ev.eventType)} · RPC: <code>${esc(ev.rpcMethod)}</code></span>
+        <span>${esc(ev.dealId)} · ${esc(ev.actor)}</span>
+      </div>
+      <pre class="ev-json">${highlightJson(ev.payload)}</pre>
+    </div>`
+    )
+    .join("");
+}
+
 function renderProof() {
   if (!state.proof) return;
   const s = state.proof.summary;
@@ -474,19 +523,7 @@ function renderProof() {
     $("verifyHash").value = settled.paymentHash;
   }
 
-  $("eventsCount").textContent = `${state.proof.events.length} sandbox events`;
-  $("eventsList").innerHTML = state.proof.events
-    .map(
-      (ev) => `
-    <div class="ev-card">
-      <div class="ev-top">
-        <span>${esc(ev.eventType)} · RPC: <code>${esc(ev.rpcMethod)}</code></span>
-        <span>${esc(ev.dealId)} · ${esc(ev.actor)}</span>
-      </div>
-      <pre class="ev-json">${highlightJson(ev.payload)}</pre>
-    </div>`
-    )
-    .join("");
+  renderProofEventsList();
 }
 
 // Fee Savings Calculator
@@ -501,6 +538,7 @@ function updateCalculator() {
 }
 $("calcGigs")?.addEventListener("input", updateCalculator);
 updateCalculator();
+$("proofSearchInput")?.addEventListener("input", renderProofEventsList);
 
 // Event wiring
 document.querySelectorAll(".tab-btn").forEach((btn) => {

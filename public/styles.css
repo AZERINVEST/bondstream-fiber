@@ -262,6 +262,33 @@ body {
   background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 9px 12px;
 }
 
+/* Verifiable Transaction Lifecycle Stepper */
+.timeline-bar {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 16px;
+}
+.tl-step {
+  background: #040a09; border: 1px solid var(--border); border-radius: 11px; padding: 9px 11px;
+  font-family: var(--font-mono);
+}
+.tl-step.done { border-color: var(--border-strong); background: rgba(16, 185, 129, 0.08); }
+.tl-step.active { border-color: var(--amber); background: rgba(245, 158, 11, 0.08); }
+.tl-step.cancelled { border-color: rgba(239, 68, 68, 0.45); background: rgba(239, 68, 68, 0.08); }
+.tl-lbl { font-size: 0.68rem; color: var(--muted); display: block; }
+.tl-st { font-size: 0.72rem; font-weight: 800; margin-top: 2px; display: block; }
+.tl-step.done .tl-st { color: var(--emerald-bright); }
+.tl-step.active .tl-st { color: var(--amber); }
+.tl-step.cancelled .tl-st { color: #fca5a5; }
+.tl-step.pending .tl-st { color: #64748b; }
+
+.proof-search {
+  background: var(--bg); color: var(--text); border: 1px solid var(--border);
+  border-radius: 9px; padding: 6px 11px; font-family: var(--font-mono); font-size: 0.76rem;
+  min-width: 230px;
+}
+@media (max-width: 900px) {
+  .timeline-bar { grid-template-columns: 1fr 1fr; }
+}
+
 /* Cryptographic HTLC Box */
 .htlc-box {
   background: #040a09; border: 1px solid var(--border); border-radius: 14px; padding: 16px;

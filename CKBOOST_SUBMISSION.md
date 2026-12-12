@@ -4,6 +4,8 @@
 > **Deadline:** Friday, Dec 18, 2026 — 23:59 UTC
 > **Live Hosted App:** `https://bondstream-fiber.netlify.app`
 > **Public Audit Ledger:** `https://bondstream-fiber.netlify.app/proof`
+> **GitHub Repository:** `https://github.com/AZERINVEST/bondstream-fiber`
+> **Demo Video (YouTube):** `https://youtu.be/Osk8HakxRvg`
 
 ---
 
@@ -54,7 +56,7 @@
 
 ## Quest 3 — Project Submission (4 Fields)
 1. **Project pitch:** BondStream is a trustless `$5–$100` digital-delivery micro-escrow desk powered by Nervos Fiber Hold Invoices. Clients lock CKB/cWBTC in a channel, preview watermarked deliverables, and reveal the SHA-256 preimage in one click for sub-200ms atomic settlement—cutting 20% legacy platform fees to under `$0.0001`.
-2. **Demo video:** *(Record 90-second voiced walkthrough showing: Client locking Hold Invoice → Creator uploading watermarked asset → Client approving & revealing SHA-256 preimage → `/proof` verifier + live `fnn` v0.10.1 RPC check, explicitly calling out Hosted Sandbox vs. live `fnn` node.)*
+2. **Demo video:** `https://youtu.be/Osk8HakxRvg` *(1:54 voiced 30 FPS walkthrough: Client locking Hold Invoice & server-side AES-256-GCM encryption → 1-click Fresh Demo → Approve & Reveal Preimage atomic decryption → `/proof` SHA-256 verifier + Honest Disclosure → live local `fnn v0.10.1` JSON-RPC `new_invoice`/`get_invoice`/`cancel_invoice` proof.)*
 3. **Hosted demo & testing instructions:**
    - **Live URL:** `https://bondstream-fiber.netlify.app`
    - **Public Proof Ledger:** `https://bondstream-fiber.netlify.app/proof`

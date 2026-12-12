@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BondStream — Trustless Micro-Escrow on Nervos Fiber Hold Invoices</title>
-  <meta name="description" content="Zero-fee $5-$100 digital delivery micro-escrow powered by Nervos CKB Fiber Network Hold Invoices. Lock funds, inspect watermarked previews, reveal SHA-256 preimage for sub-200ms atomic settlement." />
+  <title>BondStream — Proof-of-Delivery Micro-Escrow on Nervos Fiber</title>
+  <meta name="description" content="Coordinator-Assisted $5-$100 digital delivery micro-escrow powered by Nervos CKB Fiber Network Hold Invoices, HKDF-SHA256 AES-256-GCM encryption, and verifiable Proof Receipts." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet" />
@@ -25,7 +25,7 @@
         <button type="button" class="tab-btn" data-view="proof" id="tabProof">🔍 /proof Ledger</button>
       </nav>
 
-      <div class="mode-pill" id="modePill" title="Honest runtime transparency: Hosted HTLC Sandbox or Live Fiber fnn RPC">
+      <div class="mode-pill" id="modePill" title="Strict Fail-Closed Runtime: Hosted HTLC Sandbox or Live Fiber fnn v0.10.1 RPC">
         <span class="mode-dot"></span>
         <span id="modeText">SHA-256 HTLC · SANDBOX</span>
       </div>
@@ -33,18 +33,23 @@
   </header>
 
   <main class="shell">
-    <!-- Hero Value Strip -->
+    <!-- Hero Value Strip + Live Fee-Savings Calculator -->
     <section class="hero-strip">
       <div>
-        <div class="kicker">NERVOS FIBER NETWORK · MICRO-ESCROW FOR $5–$100 DIGITAL WORK</div>
-        <h1>Pay creators in <span class="em">200ms</span>, only when the work unlocks.</h1>
+        <div class="kicker">NERVOS FIBER NETWORK · COORDINATOR-ASSISTED MICRO-ESCROW ($5–$100)</div>
+        <h1>Proof-of-Delivery escrow that <span class="em">unlocks atomically</span> on Fiber.</h1>
         <p class="hero-sub">
-          Client locks CKB/cWBTC in a <strong>Fiber Hold Invoice</strong>. Creator uploads a watermarked preview. One click reveals the <strong>SHA-256 preimage</strong> — settling the channel atomically while unlocking the clean original.
+          Client funds a <strong>Fiber Hold Invoice (CKB / Fibt)</strong>. Creator uploads a real file encrypted with <strong>AES-256-GCM (HKDF-SHA256 from preimage)</strong>. One click settles the invoice, decrypts the asset, and issues a verifiable <strong>Proof Receipt</strong>.
         </p>
       </div>
-      <div class="fee-compare">
-        <div class="fc-row fc-old"><span>Upwork / PayPal ($18 gig)</span><strong>~$4.40 fee · 7d hold</strong></div>
-        <div class="fc-row fc-new"><span>BondStream on Fiber</span><strong>$0.0001 fee · &lt;200ms</strong></div>
+      <div class="fee-calc">
+        <div class="calc-head">
+          <span class="kicker" style="margin:0">FEE SAVINGS CALCULATOR</span>
+          <span class="calc-val" id="calcLabel">20 gigs/mo × $18</span>
+        </div>
+        <input type="range" id="calcGigs" min="5" max="60" step="5" value="20" aria-label="Monthly micro-gigs" />
+        <div class="fc-row fc-old"><span>Upwork + PayPal (~22% + 7d hold)</span><strong id="calcOld">-$79.20/mo</strong></div>
+        <div class="fc-row fc-new"><span>BondStream on Fiber</span><strong id="calcNew">$950/yr saved</strong></div>
       </div>
     </section>
 
@@ -52,7 +57,6 @@
 
     <!-- MAIN WORKSPACE VIEW (CLIENT OR CREATOR) -->
     <section id="workspaceView" class="workspace-grid">
-      <!-- Left: Deals List + Create New Hold Invoice -->
       <aside class="sidebar">
         <div class="side-head">
           <h2>Escrow Channels</h2>
@@ -64,7 +68,6 @@
         <div class="deal-list" id="dealList"><div class="loading-skel">Loading live Fiber escrows from Postgres…</div></div>
       </aside>
 
-      <!-- Right: Active Deal Vault Inspector -->
       <section class="vault-panel" id="vaultPanel"><div class="loading-skel">Loading cryptographic HTLC vault…</div></section>
     </section>
 
@@ -72,11 +75,14 @@
     <section id="proofView" class="proof-section hidden">
       <div class="proof-top">
         <div>
-          <div class="kicker">PUBLIC VERIFICATION · /PROOF</div>
+          <div class="kicker">PUBLIC VERIFICATION · /PROOF (LIVE TESTNET VS. HOSTED SANDBOX)</div>
           <h2>Cryptographic HTLC Audit Ledger &amp; Honest Disclosure</h2>
         </div>
         <div class="proof-kpis" id="proofKpis"></div>
       </div>
+
+      <!-- SEPARATED LIVE FNN v0.10.1 TESTNET PROOF -->
+      <div class="live-fnn-box" id="liveFnnBox"></div>
 
       <div class="disclosure-grid" id="disclosureGrid"></div>
 
@@ -94,7 +100,7 @@
 
       <div class="events-box">
         <div class="events-head">
-          <h3>Live Fiber RPC &amp; Escrow Event Log</h3>
+          <h3>Hosted Sandbox Event Log (PostgreSQL)</h3>
           <span class="mono-muted" id="eventsCount">0 events</span>
         </div>
         <div class="events-list" id="eventsList"></div>
@@ -107,8 +113,8 @@
     <div class="modal-panel">
       <div class="modal-head">
         <div>
-          <h3>Lock a New Fiber Hold Invoice</h3>
-          <p class="modal-sub">Generates a real 32-byte SHA-256 preimage/hash pair and locks escrow</p>
+          <h3>Create a Fiber Hold Invoice Escrow</h3>
+          <p class="modal-sub">Starts at AWAITING_PAYMENT (Open) with per-deal Client &amp; Creator role tokens</p>
         </div>
         <button type="button" class="icon-close" id="closeNewDealBtn">✕</button>
       </div>
@@ -120,19 +126,19 @@
         </div>
         <div class="row-2">
           <input type="text" id="dealCorridor" value="Jakarta (ID) → Singapore (SG)" placeholder="Corridor" />
-          <input type="number" id="dealUsd" value="20" min="1" max="500" step="1" placeholder="Amount (USD)" aria-label="Amount in USD" required />
+          <input type="number" id="dealUsd" value="18" min="1" max="500" step="1" placeholder="Amount (USD)" aria-label="Amount in USD" required />
         </div>
         <select id="dealAsset">
-          <option value="CKB">CKB (Nervos Native Channel)</option>
-          <option value="cWBTC">cWBTC (Testnet RGB++/UDT)</option>
+          <option value="CKB">CKB (Nervos Fiber Testnet · Fibt — Active)</option>
+          <option value="UDT" disabled>RUSD / cWBTC (UDT Type Script — Phase 2 Roadmap)</option>
         </select>
-        <button type="submit" class="btn-emerald">Generate Hold Invoice &amp; Lock Escrow →</button>
+        <button type="submit" class="btn-emerald">Create Hold Invoice (Open) →</button>
       </form>
     </div>
   </div>
 
   <footer class="footer">
-    <span><strong>BondStream</strong> · Built for Nervos Fiber Network "Show Me the Use Case" Hackathon (Dec 2026) · Transparent Hosted HTLC Sandbox + Live <code>fnn</code> v0.10.1 RPC Ready</span>
+    <span><strong>BondStream</strong> · Nervos Fiber Network "Show Me the Use Case" Hackathon · Coordinator-Assisted Hold-Invoice Escrow · Strict Fail-Closed <code>fnn v0.10.1</code> RPC</span>
   </footer>
 
   <script src="/app.js" type="module"></script>

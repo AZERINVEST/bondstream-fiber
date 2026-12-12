@@ -16,6 +16,10 @@ export function sha256Hex(hexWithPrefix) {
   return "0x" + crypto.createHash("sha256").update(buf).digest("hex");
 }
 
+export function sha256Buffer(buf) {
+  return "0x" + crypto.createHash("sha256").update(buf).digest("hex");
+}
+
 export function verifyPreimage(preimage, expectedHash) {
   if (!preimage || !expectedHash) return false;
   try {
@@ -23,6 +27,18 @@ export function verifyPreimage(preimage, expectedHash) {
   } catch {
     return false;
   }
+}
+
+/**
+ * Cryptographically sound AES-256-GCM key derivation via HKDF-SHA256.
+ * Uses the SECRET 32-byte payment_preimage as IKM (never payment_hash!).
+ * Because SHA-256 is one-way, knowing the public payment_hash CANNOT derive this key.
+ */
+export function deriveDeliverableKey(preimageHex, paymentHashHex) {
+  const ikm = Buffer.from(String(preimageHex).replace(/^0x/i, ""), "hex");
+  const salt = Buffer.from(String(paymentHashHex).replace(/^0x/i, ""), "hex");
+  const info = Buffer.from("bondstream-deliverable-aes256gcm-v1", "utf8");
+  return Buffer.from(crypto.hkdfSync("sha256", ikm, salt, info, 32));
 }
 
 function escXml(s) {
@@ -34,11 +50,9 @@ function escXml(s) {
 }
 
 /**
- * Generates the authentic clean deliverable SVG on the server.
- * Before settlement, this SVG is encrypted with AES-256-GCM using SHA256(payment_preimage)
- * and NEVER sent in plaintext to the browser.
+ * Fallback sample SVG used ONLY for pre-seeded demo deals when no custom file was uploaded.
  */
-export function buildCleanDeliverableSvg(deal) {
+export function buildSampleDeliverableSvg(deal) {
   const [c1, c2] = (deal.deliveryPalette || "#10b981,#064e3b").split(",");
   const title = String(deal.title || "Deliverable");
   return `<svg class="artwork-svg" viewBox="0 0 800 260" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
@@ -55,24 +69,25 @@ export function buildCleanDeliverableSvg(deal) {
   <text x="64" y="84" fill="${escXml(c1 || "#10b981")}" font-family="JetBrains Mono, monospace" font-size="15" font-weight="700">UNLOCKED ORIGINAL · ${escXml(deal.deliveryTitle || "HD_ASSET.svg")}</text>
   <text x="64" y="132" fill="#f8fafc" font-family="Inter, sans-serif" font-size="24" font-weight="800">${escXml(title.slice(0, 42))}${title.length > 42 ? "…" : ""}</text>
   <text x="64" y="170" fill="#cbd5e1" font-family="Inter, sans-serif" font-size="16">Created by ${escXml(deal.creatorName)} for ${escXml(deal.clientName)}</text>
-  <text x="64" y="202" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="13">Corridor: ${escXml(deal.corridor)} · Escrow: ${Number(deal.amountUnits).toLocaleString("en-US")} ${escXml(deal.asset)} · AES-256-GCM Decrypted</text>
+  <text x="64" y="202" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="13">Corridor: ${escXml(deal.corridor)} · Escrow: ${Number(deal.amountUnits).toLocaleString("en-US")} CKB · HKDF-AES-256-GCM Decrypted</text>
 </svg>`;
 }
 
 /**
- * Real AES-256-GCM encryption keyed by SHA-256(payment_preimage).
- * Deterministic 12-byte IV derived from payment_hash so serverless invocations stay stateless.
+ * Encrypts raw deliverable bytes (real uploaded file or demo SVG) with AES-256-GCM
+ * keyed by HKDF-SHA256(payment_preimage).
  */
-export function encryptDeliverableWithPreimage(plaintext, preimageHex, paymentHashHex) {
-  const key = crypto.createHash("sha256").update(Buffer.from(String(preimageHex).replace(/^0x/i, ""), "hex")).digest();
+export function encryptDeliverableBytes(rawBuffer, preimageHex, paymentHashHex) {
+  const key = deriveDeliverableKey(preimageHex, paymentHashHex);
   const iv = Buffer.from(String(paymentHashHex).replace(/^0x/i, "").slice(0, 24), "hex");
   const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
-  const encrypted = Buffer.concat([cipher.update(plaintext, "utf8"), cipher.final()]);
+  const encrypted = Buffer.concat([cipher.update(rawBuffer), cipher.final()]);
   const authTag = cipher.getAuthTag();
   const ciphertextHex = encrypted.toString("hex");
   return {
     algorithm: "AES-256-GCM",
-    keyDerivation: "SHA-256(payment_preimage)",
+    keyDerivation: "HKDF-SHA256(ikm=payment_preimage, salt=payment_hash, info='bondstream-deliverable-aes256gcm-v1')",
+    deliverableSha256: sha256Buffer(rawBuffer),
     ivHex: "0x" + iv.toString("hex"),
     authTagHex: "0x" + authTag.toString("hex"),
     ciphertextBytes: encrypted.length,
@@ -81,57 +96,60 @@ export function encryptDeliverableWithPreimage(plaintext, preimageHex, paymentHa
   };
 }
 
-export function decryptDeliverableWithPreimage(bundle, preimageHex) {
-  const key = crypto.createHash("sha256").update(Buffer.from(String(preimageHex).replace(/^0x/i, ""), "hex")).digest();
+export function decryptDeliverableBytes(bundle, preimageHex, paymentHashHex) {
+  const key = deriveDeliverableKey(preimageHex, paymentHashHex);
   const iv = Buffer.from(String(bundle.ivHex).replace(/^0x/i, ""), "hex");
   const authTag = Buffer.from(String(bundle.authTagHex).replace(/^0x/i, ""), "hex");
   const decipher = crypto.createDecipheriv("aes-256-gcm", key, iv);
   decipher.setAuthTag(authTag);
-  const decrypted = Buffer.concat([decipher.update(Buffer.from(bundle.ciphertextB64, "base64")), decipher.final()]);
-  return decrypted.toString("utf8");
+  return Buffer.concat([decipher.update(Buffer.from(bundle.ciphertextB64, "base64")), decipher.final()]);
 }
 
-export function formatBech32LikeInvoice(asset, amountUnits, paymentHash) {
-  const prefix = asset === "cWBTC" ? "fibt1cwbtc" : "fibt1ckb";
+export function formatBech32LikeInvoice(amountUnits, paymentHash) {
   const shortHash = paymentHash.replace(/^0x/, "").slice(0, 38);
-  return `${prefix}${amountUnits}q9${shortHash}`;
+  return `fibt1ckb${amountUnits}q9${shortHash}`;
 }
 
 /**
- * Calls a live Nervos Fiber Node (fnn v0.10.1) JSON-RPC endpoint if FIBER_RPC_URL is configured.
- * Otherwise executes an authentic SHA-256 HTLC state transition in Hosted Judge Sandbox mode
- * while emitting the exact JSON-RPC 2.0 payload shape used by fnn.
+ * STRICT FAIL-CLOSED Fiber JSON-RPC 2.0 Client (fnn v0.10.1):
+ * - When FIBER_RPC_URL is configured: executes live RPC and THROWS on any network/RPC error.
+ *   Never silently falls back to simulated success!
+ * - When FIBER_RPC_URL is NOT configured: runs explicitly in Hosted HTLC Sandbox mode.
  */
 export async function fiberRpcCall(method, params) {
   const start = Date.now();
   const rpcUrl = process.env.FIBER_RPC_URL;
 
   if (rpcUrl) {
+    let res;
     try {
-      const res = await fetch(rpcUrl, {
+      res = await fetch(rpcUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: Date.now(), jsonrpc: "2.0", method, params: [params] }),
       });
-      const json = await res.json();
-      if (!json.error) {
-        return {
-          mode: "live-fiber-rpc",
-          latencyMs: Date.now() - start,
-          result: json.result,
-          rpcRequest: { jsonrpc: "2.0", method, params: [params] },
-        };
-      }
-      console.error(`[Fiber RPC ${method} error]`, json.error);
     } catch (err) {
-      console.error(`[Fiber RPC ${method} unreachable]`, err?.message || err);
+      throw new Error(`Live Fiber RPC (${method}) unreachable: ${err?.message || err}`);
     }
+    if (!res.ok) {
+      throw new Error(`Live Fiber RPC (${method}) returned HTTP ${res.status}`);
+    }
+    const json = await res.json();
+    if (json.error) {
+      throw new Error(`Live Fiber RPC (${method}) error ${json.error.code ?? ""}: ${json.error.message || JSON.stringify(json.error)}`);
+    }
+    return {
+      mode: "live-fiber-rpc",
+      latencyMs: Date.now() - start,
+      result: json.result,
+      rpcRequest: { jsonrpc: "2.0", method, params: [params] },
+    };
   }
 
   return {
     mode: "hosted-htlc-sandbox",
-    latencyMs: Math.max(12, Date.now() - start + 34),
-    result: { status: "ok", simulatedTransport: true, cryptographicHtlc: "real-sha256" },
+    latencyMs: Math.max(8, Date.now() - start + 18),
+    result: { status: "ok", simulatedTransport: true, cryptographicHtlc: "real-sha256-hkdf" },
     rpcRequest: { jsonrpc: "2.0", method, params: [params] },
   };
 }

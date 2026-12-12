@@ -106,10 +106,16 @@ body {
 .em { color: var(--emerald-bright); }
 .hero-sub { font-size: 0.92rem; color: #cbd5e1; max-width: 660px; }
 
-.fee-compare { display: grid; gap: 8px; }
+.fee-calc {
+  display: grid; gap: 7px; background: var(--bg); border: 1px solid var(--border);
+  border-radius: 14px; padding: 13px 15px;
+}
+.calc-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.calc-val { font-family: var(--font-mono); font-size: 0.74rem; color: var(--text); font-weight: 700; }
+.fee-calc input[type="range"] { width: 100%; accent-color: var(--emerald); cursor: pointer; }
 .fc-row {
   display: flex; justify-content: space-between; align-items: center; gap: 10px;
-  padding: 11px 14px; border-radius: 12px; font-family: var(--font-mono); font-size: 0.78rem;
+  padding: 9px 12px; border-radius: 10px; font-family: var(--font-mono); font-size: 0.74rem;
 }
 .fc-old { background: rgba(239, 68, 68, 0.09); border: 1px solid rgba(239, 68, 68, 0.25); color: #fca5a5; }
 .fc-new { background: rgba(16, 185, 129, 0.12); border: 1px solid var(--border-strong); color: var(--emerald-bright); }
@@ -172,10 +178,11 @@ body {
   font-family: var(--font-mono); font-size: 0.66rem; font-weight: 700;
   padding: 3px 8px; border-radius: 999px; white-space: nowrap;
 }
-.st-LOCKED { background: rgba(56, 189, 248, 0.14); color: var(--sky); }
+.st-AWAITING_PAYMENT { background: rgba(148, 163, 184, 0.16); color: #cbd5e1; }
+.st-FUNDS_HELD, .st-LOCKED { background: rgba(56, 189, 248, 0.14); color: var(--sky); }
 .st-DELIVERED { background: rgba(245, 158, 11, 0.16); color: var(--amber); }
 .st-SETTLED { background: rgba(16, 185, 129, 0.18); color: var(--emerald-bright); }
-.st-REFUNDED { background: rgba(239, 68, 68, 0.14); color: #fca5a5; }
+.st-CANCELLED, .st-REFUNDED { background: rgba(239, 68, 68, 0.14); color: #fca5a5; }
 
 /* Vault Panel */
 .vault-panel {
@@ -235,6 +242,25 @@ body {
 .btn-emerald:hover { opacity: 0.92; }
 .btn-danger { background: rgba(239, 68, 68, 0.14); color: #fca5a5; border-color: rgba(239, 68, 68, 0.35); }
 .btn-ghost { background: var(--surface-2); color: var(--text); border-color: var(--border); }
+.btn-ghost:hover { border-color: var(--emerald); }
+.file-drop {
+  display: flex; flex-direction: column; gap: 6px; padding: 12px;
+  border: 1px dashed var(--border-strong); border-radius: 10px; background: rgba(16, 185, 129, 0.05);
+}
+.file-drop label { font-family: var(--font-mono); font-size: 0.74rem; color: var(--emerald-bright); font-weight: 700; }
+.text-preview {
+  background: #040a09; color: #a7f3d0; font-family: var(--font-mono); font-size: 0.78rem;
+  padding: 16px; max-height: 220px; overflow: auto; white-space: pre-wrap; word-break: break-word;
+}
+.img-preview { width: 100%; max-height: 240px; object-fit: contain; display: block; background: #040a09; }
+.live-fnn-box {
+  background: #040a09; border: 1px solid var(--border-strong); border-radius: 16px; padding: 18px 20px;
+}
+.fnn-calls { display: grid; gap: 8px; margin-top: 12px; font-family: var(--font-mono); font-size: 0.76rem; }
+.fnn-call {
+  display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 9px 12px;
+}
 
 /* Cryptographic HTLC Box */
 .htlc-box {

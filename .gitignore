@@ -5,4 +5,7 @@ node_modules/
 *.mp4
 *.wav
 *.mp3
+.verify_*.jpg
+.tmp_frames/
+record-demo.mjs
 .DS_Store

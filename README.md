@@ -1,26 +1,28 @@
-# BondStream — Trustless Micro-Escrow on Nervos Fiber Hold Invoices
+# BondStream — Proof-of-Delivery Micro-Escrow on Nervos Fiber Hold Invoices
 
 Built for the **Nervos Fiber Network "Show Me the Use Case" Product Hackathon** (Dec 2026).
 
 ## The Problem
-For `$5–$100` cross-border digital gigs across Southeast Asia, Africa, and EMEA (banners, icons, translations, code diffs), legacy rails fail:
-- Upwork / Fiverr + PayPal take **15–30%** in combined fees and hold funds for **5–14 days**.
-- Direct crypto transfers without escrow expose either the client or the creator to non-delivery / non-payment.
+For `$5–$100` cross-border digital deliveries (banners, icon sets, translations, Solidity/code patches), legacy platforms fail:
+- Upwork / Fiverr + PayPal take **~20–24%** in combined fees (`~$4` on an `$18` gig) and hold payouts for **5–14 days**.
+- Direct wallet transfers remove fees, but leave either the buyer or the creator exposed to non-delivery or non-payment.
 
-## How BondStream Uses Nervos Fiber Network
-1. **Lock (`new_invoice` with `currency: "Fibt"`, `payment_hash`, `hash_algorithm: "sha256"`)**: Client locks CKB or cWBTC in a **Fiber Hold Invoice** (`<$0.0001` channel fee). The 32-byte `payment_preimage` is never exposed prematurely.
-2. **Server-Side AES-256-GCM Encryption**: When the creator uploads a deliverable, the server encrypts the clean original with **AES-256-GCM** keyed by `SHA-256(payment_preimage)`. Zero plaintext SVG/asset ever reaches the browser before settlement (DevTools-proof!).
-3. **Atomic Release (`settle_invoice` with `payment_preimage`)**: Clicking **Approve & Reveal Preimage** verifies `SHA256(preimage) === payment_hash`, settles the Fiber channel in `<200ms`, and decrypts + unlocks the clean original atomically.
-4. **Zero-Loss Refund (`cancel_invoice`)**: If delivery fails, cancelling the Hold Invoice returns 100% of locked funds without revealing the preimage or decrypting the asset.
+## How BondStream Works (Faithful Fiber Hold-Invoice State Machine)
+1. **Create Invoice (`AWAITING_PAYMENT` / Fiber `Open`)**: Calls `new_invoice` (`currency: "Fibt"`, `payment_hash`, `hash_algorithm: "sha256"`) and issues per-deal Client & Creator capability tokens (`403` enforced on unauthorized mutations).
+2. **Confirm Hold Payment (`FUNDS_HELD` / Fiber `Received`)**: Verifies payment is held in channel before allowing delivery.
+3. **Real File Upload + HKDF-AES-256-GCM Encryption (`DELIVERED`)**: Creator uploads a real file (SVG, PNG, JPEG, TXT/PATCH up to 200 KB). BondStream computes its **SHA-256 Deliverable Fingerprint** and encrypts the bytes on the server with **AES-256-GCM** using a key derived via **`HKDF-SHA256(ikm=payment_preimage, salt=payment_hash, info="bondstream-deliverable-aes256gcm-v1")`** — mathematically un-derivable from the public `payment_hash`. Zero plaintext reaches the browser before settlement.
+4. **Atomic Reveal & Proof Receipt (`SETTLED` / Fiber `Paid`)**: Client clicks **Approve & Reveal Preimage** → server verifies `SHA-256(preimage) === payment_hash`, calls `settle_invoice`, decrypts the original file bytes, and generates an **Exportable JSON Proof Receipt**.
+5. **Zero-Loss Cancel (`CANCELLED`)**: Calling `cancel_invoice` refunds the client without revealing the preimage or decrypting the file.
 
-## Live Demo & Transparent Disclosure
-- **Live Hosted App:** `https://bondstream-fiber.netlify.app` *(use the 1-click `⚡ Demo` button to spawn a fresh `DELIVERED` escrow anytime)*
-- **Public Audit Ledger:** `https://bondstream-fiber.netlify.app/proof`
-- **Demo Video (1:54 Voiced Walkthrough + Live `fnn v0.10.1` Proof):** `https://youtu.be/Osk8HakxRvg`
-- **Real in Hosted Demo**: Real 32-byte SHA-256 HTLC generation & verification, real server-side AES-256-GCM deliverable encryption keyed by `SHA-256(payment_preimage)`, server-side preimage secrecy gate, Netlify PostgreSQL persistence (`bs_deals` + `bs_events`), interactive `/proof` verifier, and a complete Fiber v0.10.1 JSON-RPC 2.0 client (`new_invoice`, `settle_invoice`, `cancel_invoice`).
-- **Live Fiber Node Mode (`FIBER_RPC_URL`)**: Set `FIBER_RPC_URL=http://127.0.0.1:8227` against a local `fnn` v0.10.1 node connected to `fiber-testnet-public-bottle` / `bracer` to switch seamlessly from Hosted HTLC Sandbox to Live Fiber RPC.
+## Live Demo, Proofs & Honest Trust Model Disclosure
+- **Live Hosted App:** `https://bondstream-fiber.netlify.app` *(use 1-click `⚡ Demo` or `🔗 Copy DM Link`)*
+- **Public Audit Ledger:** `https://bondstream-fiber.netlify.app/proof` *(strictly separates `LIVE fnn v0.10.1 Testnet Proofs` from `Hosted Sandbox` counts)*
+- **Verified Local `fnn v0.10.1` RPC Transcript:** [FNN_LIVE_RPC_PROOF.json](./FNN_LIVE_RPC_PROOF.json) (`node_info`, `new_invoice` `9ms`, `get_invoice` `Open` `5ms`, `cancel_invoice` `Cancelled` `3ms`)
+- **Demo Video:** `https://youtu.be/Osk8HakxRvg`
+- **Honest Trust Model:** The current hackathon prototype operates as **Coordinator-Assisted Fiber Hold-Invoice Escrow** (the coordinator holds `payment_preimage` until Client approval). Non-custodial buyer-held preimage, Creator-node direct invoice settlement (`Buyer → Fiber HTLC → Creator Node`), and RUSD/cWBTC UDT channels (`udt_type_script`) are Phase 2 roadmap items.
+- **Strict Fail-Closed RPC:** When `FIBER_RPC_URL` is configured, any Fiber RPC error returns HTTP `502` and NEVER silently falls back to simulated success.
 
-## Run Locally & Test (6/6 Passing)
+## Run Locally & Test (8/8 Passing)
 ```bash
 npm install
 npm test

@@ -2,25 +2,50 @@ import { ensureSchemaAndSeed, listDeals, listProofEvents } from "./_lib/db.mjs";
 import { isLiveFiberRpcConfigured, verifyPreimage } from "./_lib/fiber.mjs";
 
 const LIVE_FNN_TESTNET_PROOF = {
-  capturedAt: "2026-12-12T12:06:54Z",
+  capturedAt: "2026-12-12T14:06:35Z",
   binary: "fnn Fiber v0.10.1 (d9b6bbd 2026-11-14)",
-  network: "Nervos Fiber Testnet (Fibt)",
+  network: "Nervos Fiber Testnet (Fibt / Pudge)",
   chainHash: "0x10639e0895502b5688a6be8cf69460d76541bfa4821629d86d62ba0aae3f9606",
-  nodePubkey: "0237b03a25a8bd98fb35c6b406e63940982c700f6681e82dcc0c96690abb342330",
+  fundingTxHash: "0x4df73c223b24c91b39024a890b1fdcf06cf4bb5f4c720afba3093d40718b41b4",
+  explorerUrl: "https://pudge.explorer.nervos.org/transaction/0x4df73c223b24c91b39024a890b1fdcf06cf4bb5f4c720afba3093d40718b41b4",
+  channelId: "0x6d2751b71bd435212aa0fbb2cd1d03345f34ae476cf67275b4c6f23e25c78d04",
+  nodePubkey: "0245de5ace34de53c961905b71ef06d3d50989954a4568a0ab559e33e9fc2f43da",
   verifiedCalls: [
     {
-      method: "new_invoice",
+      method: "open_channel + accept_channel (600 CKB)",
       mode: "live-fiber-rpc",
-      latencyMs: 9,
+      latencyMs: 0,
+      status: "ChannelReady (tx 0x4df7...41b4)",
+    },
+    {
+      method: "new_invoice (20 CKB Hold Invoice)",
+      mode: "live-fiber-rpc",
+      latencyMs: 7,
       currency: "Fibt",
       hash_algorithm: "sha256",
-      payment_hash: "0x312b1dda5307021bac0dc73ca752b19a11a6dedf25da09a9ba8cbb17926a4cf1",
-      invoice_address: "fibt100000000001p6c5av2jpk7gfw0pmm6vkk523mjx5q28tyyhg7pr0ans9r2f733hh3s6rnnx24a328e32tns7rjc7ce7ykhs0thlcdv9jvjyx8z4euf76w0gpe2kj66v7edgu3fnnldxc88ezmej8e2vrehh6ca4p4zgqz46sw83f4p0g0gcl7vuu6tmln7qpsyp0w89sxqde9lw557qr3utrmxl5hx65c32ay0pm3u0wd6dlpx645hnhpvkhahnvgv6pyqvsfahfs9jxq2r9a2rjtxtg56tvc32mh6h4f7eh5a2l47y6ce9xxas0vhxlhqwkuua8hfvnzpvsjvkqgs48200e3lta6e2vwukwar0m8sx6740e7kcepj0wc5xzrmqqzlczs2",
+      payment_hash: "0xc2db4fd6c58e7695d127e535066f9ea6420bb0baf602b57a93af1945459f9132",
+      status: "Open",
     },
-    { method: "get_invoice", mode: "live-fiber-rpc", latencyMs: 5, status: "Open" },
-    { method: "cancel_invoice", mode: "live-fiber-rpc", latencyMs: 3, status: "Cancelled" },
+    {
+      method: "send_payment + get_invoice (Buyer → Creator)",
+      mode: "live-fiber-rpc",
+      latencyMs: 10,
+      status: "Received (Held in TLC)",
+    },
+    {
+      method: "settle_invoice (Preimage 0xda67...f4ff)",
+      mode: "live-fiber-rpc",
+      latencyMs: 7,
+      status: "Paid · Buyer Success · Fee 0x0 · Creator +20 CKB",
+    },
+    {
+      method: "cancel_invoice (Zero-Loss Refund Path)",
+      mode: "live-fiber-rpc",
+      latencyMs: 3,
+      status: "Cancelled",
+    },
   ],
-  scopeNote: "Proves real local fnn v0.10.1 JSON-RPC invoice creation, Open status inspection, and cancellation. End-to-end channel funding (Open -> Received -> Paid) requires two funded peer nodes on Fiber Testnet.",
+  scopeNote: "VERIFIED END-TO-END ON LIVE NERVOS FIBER TESTNET: Two funded fnn v0.10.1 nodes (Buyer :8227 ↔ Creator :8237) opened an on-chain 600 CKB channel (Pudge tx 0x4df73c22...41b4) and settled a 20 CKB Hold Invoice through Open → Received → Paid with 0x0 fee, crediting Creator's channel balance from 0 to 20 CKB (0x77359400 shannons).",
 };
 
 export default async (req) => {

@@ -159,7 +159,7 @@ test("7. GET /api/proof separates LIVE fnn v0.10.1 Testnet proofs from Hosted Sa
   assert.equal(res.status, 200);
   const body = await res.json();
   assert.equal(body.ok, true);
-  assert.equal(body.liveTestnetProof.verifiedCalls.length, 3);
+  assert.ok(body.liveTestnetProof.verifiedCalls.length >= 5);
   assert.ok(body.summary.sandboxDemoDeals >= 3);
 });
 

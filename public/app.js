@@ -106,24 +106,38 @@ function renderDealList() {
   });
 }
 
-function buildDeliverableSvg(deal) {
-  const [c1, c2] = (deal.deliveryPalette || "#10b981,#064e3b").split(",");
+function highlightJson(obj) {
+  const raw = JSON.stringify(obj, null, 2);
+  return esc(raw).replace(
+    /(&quot;(?:\\.|[^&])*?&quot;(?=\s*:))|(&quot;(?:\\.|[^&])*?&quot;)|\b(true|false)\b|\b(null)\b|(-?\d+(?:\.\d+)?)/g,
+    (m, key, str, bool, nul, num) => {
+      if (key) return `<span class="jk">${key}</span>`;
+      if (str) return `<span class="js">${str}</span>`;
+      if (bool) return `<span class="jb">${bool}</span>`;
+      if (nul) return `<span class="jnull">${nul}</span>`;
+      if (num) return `<span class="jn">${num}</span>`;
+      return m;
+    }
+  );
+}
+
+function buildLockedPreviewSvg(deal) {
+  const enc = deal.encryptedBundle || {};
   return `
   <svg class="artwork-svg" viewBox="0 0 800 260" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
     <defs>
-      <linearGradient id="g-${esc(deal.id)}" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0%" stop-color="${esc(c2 || "#064e3b")}"/>
-        <stop offset="100%" stop-color="#07100e"/>
-      </linearGradient>
+      <pattern id="grid-${esc(deal.id)}" width="24" height="24" patternUnits="userSpaceOnUse">
+        <path d="M 24 0 L 0 0 0 24" fill="none" stroke="rgba(245,158,11,0.14)" stroke-width="1"/>
+      </pattern>
     </defs>
-    <rect width="800" height="260" fill="url(#g-${esc(deal.id)})"/>
-    <circle cx="670" cy="60" r="110" fill="${esc(c1 || "#10b981")}" opacity="0.22"/>
-    <circle cx="140" cy="220" r="95" fill="${esc(c1 || "#10b981")}" opacity="0.14"/>
-    <rect x="34" y="34" width="732" height="192" rx="14" fill="none" stroke="${esc(c1 || "#10b981")}" stroke-opacity="0.45" stroke-width="2"/>
-    <text x="64" y="84" fill="${esc(c1 || "#10b981")}" font-family="JetBrains Mono, monospace" font-size="15" font-weight="700">DELIVERABLE · ${esc(deal.deliveryTitle || "HD_ASSET.svg")}</text>
-    <text x="64" y="132" fill="#f8fafc" font-family="Inter, sans-serif" font-size="24" font-weight="800">${esc(deal.title.slice(0, 40))}${deal.title.length > 40 ? "…" : ""}</text>
-    <text x="64" y="170" fill="#cbd5e1" font-family="Inter, sans-serif" font-size="16">Created by ${esc(deal.creatorName)} for ${esc(deal.clientName)}</text>
-    <text x="64" y="202" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="13">Corridor: ${esc(deal.corridor)} · Escrow: ${deal.amountUnits.toLocaleString("en-US")} ${esc(deal.asset)}</text>
+    <rect width="800" height="260" fill="#091311"/>
+    <rect width="800" height="260" fill="url(#grid-${esc(deal.id)})"/>
+    <rect x="34" y="28" width="732" height="204" rx="14" fill="rgba(7,16,14,0.85)" stroke="#f59e0b" stroke-opacity="0.55" stroke-width="2" stroke-dasharray="8 6"/>
+    <text x="64" y="76" fill="#f59e0b" font-family="JetBrains Mono, monospace" font-size="14" font-weight="700">🔒 AES-256-GCM ENCRYPTED DELIVERABLE · ZERO PLAINTEXT IN DOM</text>
+    <text x="64" y="118" fill="#f8fafc" font-family="Inter, sans-serif" font-size="22" font-weight="800">${esc(deal.deliveryTitle || "Encrypted_Asset.svg")} (${enc.ciphertextBytes || 0} bytes)</text>
+    <text x="64" y="156" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="12">CIPHERTEXT: ${esc(enc.ciphertextPreview || "0x...")}</text>
+    <text x="64" y="182" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="12">IV: ${esc(enc.ivHex || "0x...")} · AUTH_TAG: ${esc(enc.authTagHex || "0x...")}</text>
+    <text x="64" y="210" fill="#34d399" font-family="JetBrains Mono, monospace" font-size="12">KEY DERIVATION: SHA-256(payment_preimage) — Click Approve to settle &amp; decrypt atomically</text>
   </svg>`;
 }
 
@@ -143,10 +157,9 @@ function renderVault() {
   if (hasDelivery) {
     stageHtml = `
       <div class="preview-stage">
-        <div class="kicker">${isUnlocked ? "✓ UNLOCKED ORIGINAL DELIVERABLE (PREIMAGE REVEALED)" : "🔒 WATERMARKED ESCROW PREVIEW (AWAITING PREIMAGE)"}</div>
+        <div class="kicker">${isUnlocked ? "✓ UNLOCKED ORIGINAL DELIVERABLE (AES-256-GCM DECRYPTED VIA PREIMAGE)" : "🔒 SERVER-ENCRYPTED VAULT PREVIEW (CLEAN ASSET WITHHELD UNTIL PREIMAGE)"}</div>
         <div class="artwork-frame">
-          ${buildDeliverableSvg(deal)}
-          ${!isUnlocked ? `<div class="watermark-overlay"><div class="wm-stamp">🔒 BONDSTREAM ESCROW · PREIMAGE LOCKED</div></div>` : ""}
+          ${isUnlocked && deal.cleanDeliverableSvg ? deal.cleanDeliverableSvg : buildLockedPreviewSvg(deal)}
         </div>
         <p style="font-size:0.88rem;color:#cbd5e1">${esc(deal.deliveryNotes)}</p>
         <div class="actions-row">
@@ -236,7 +249,8 @@ function renderVault() {
     }
   });
   $("downloadCleanBtn")?.addEventListener("click", () => {
-    const svg = buildDeliverableSvg(deal);
+    const svg = deal.cleanDeliverableSvg;
+    if (!svg) return;
     const blob = new Blob([svg], { type: "image/svg+xml" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -315,7 +329,7 @@ function renderProof() {
         <span>${esc(ev.eventType)} · RPC: <code>${esc(ev.rpcMethod)}</code></span>
         <span>${esc(ev.dealId)} · ${esc(ev.actor)}</span>
       </div>
-      <pre class="ev-json">${esc(JSON.stringify(ev.payload, null, 2))}</pre>
+      <pre class="ev-json">${highlightJson(ev.payload)}</pre>
     </div>`
     )
     .join("");
@@ -327,6 +341,26 @@ document.querySelectorAll(".tab-btn").forEach((btn) => {
 });
 
 $("openNewDealBtn").addEventListener("click", () => $("newDealModal").classList.remove("hidden"));
+$("spawnDemoBtn").addEventListener("click", async () => {
+  try {
+    showBanner("Spawning fresh DELIVERED Fiber Hold Invoice with real AES-256-GCM ciphertext…", "info");
+    const res = await fetch("/api/deals", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ freshDemo: true }),
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) throw new Error(data.error || "Demo spawn failed");
+    state.deals.unshift(data.deal);
+    state.activeDealId = data.deal.id;
+    setView("client");
+    renderDealList();
+    renderVault();
+    showBanner(`⚡ Fresh Demo Deal ready! Inspect AES-256-GCM lock or click Approve & Reveal Preimage.`, "success");
+  } catch (err) {
+    showBanner(err.message, "error");
+  }
+});
 $("closeNewDealBtn").addEventListener("click", () => $("newDealModal").classList.add("hidden"));
 $("newDealModal").addEventListener("click", (e) => {
   if (e.target === $("newDealModal")) $("newDealModal").classList.add("hidden");

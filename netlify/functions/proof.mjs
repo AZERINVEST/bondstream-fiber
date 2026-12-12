@@ -30,9 +30,10 @@ export default async (req) => {
           honestDisclosure: {
             realNow: [
               "Real SHA-256 HTLC preimage/payment_hash generation & verification (crypto.createHash('sha256'))",
+              "Real server-side AES-256-GCM deliverable encryption keyed by SHA-256(payment_preimage) — clean asset is NEVER sent to the browser before SETTLED",
               "Real preimage secrecy gate: server withholds payment_preimage until client approves settlement",
               "Real Netlify Postgres persistence (bs_deals + bs_events) across Client & Creator views",
-              "Real Fiber v0.10.1 JSON-RPC 2.0 client (new_invoice, settle_invoice, cancel_invoice) ready for any FIBER_RPC_URL",
+              "Real Fiber v0.10.1 JSON-RPC 2.0 client (new_invoice with currency:'Fibt' & hash_algorithm:'sha256', settle_invoice, cancel_invoice) ready for any FIBER_RPC_URL",
             ],
             simulatedOnHostedDemo: [
               "Because no shared public Fiber LSP RPC is provided for the hackathon, the hosted demo simulates the fnn node transport layer unless FIBER_RPC_URL is configured; live local fnn v0.10.1 node settlement is demonstrated in our video walkthrough.",

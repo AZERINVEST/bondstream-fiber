@@ -57,6 +57,8 @@ test("Full HTLC lifecycle: deliver -> approve -> preimage revealed & SHA-256 ver
   const delBody = await delRes.json();
   assert.equal(delBody.deal.status, "DELIVERED");
   assert.equal(delBody.deal.paymentPreimage, null);
+  assert.equal(delBody.deal.cleanDeliverableSvg, null, "Clean SVG must NEVER be leaked before settlement!");
+  assert.equal(delBody.deal.encryptedBundle.algorithm, "AES-256-GCM");
 
   const appRes = await actionFn(
     new Request("http://localhost/api/deal-action", {
@@ -69,7 +71,27 @@ test("Full HTLC lifecycle: deliver -> approve -> preimage revealed & SHA-256 ver
   const appBody = await appRes.json();
   assert.equal(appBody.deal.status, "SETTLED");
   assert.equal(appBody.sha256Verified, true);
+  assert.equal(appBody.deal.aes256Decrypted, true);
+  assert.match(appBody.deal.cleanDeliverableSvg, /UNLOCKED ORIGINAL/);
   assert.equal(verifyPreimage(appBody.deal.paymentPreimage, appBody.deal.paymentHash), true);
+});
+
+test("1-Click Fresh Demo spawns a DELIVERED AES-256-GCM locked deal for judges", async () => {
+  const res = await dealsFn(
+    new Request("http://localhost/api/deals", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ freshDemo: true }),
+    })
+  );
+  assert.equal(res.status, 201);
+  const body = await res.json();
+  assert.equal(body.deal.status, "DELIVERED");
+  assert.equal(body.deal.paymentPreimage, null);
+  assert.equal(body.deal.cleanDeliverableSvg, null);
+  assert.equal(body.deal.encryptedBundle.algorithm, "AES-256-GCM");
+  assert.equal(body.rpc.rpcRequest.params[0].currency, "Fibt");
+  assert.equal(body.rpc.rpcRequest.params[0].hash_algorithm, "sha256");
 });
 
 test("Negative path: cancel Hold Invoice refunds client and never reveals preimage", async () => {

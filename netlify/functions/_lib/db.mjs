@@ -1,6 +1,11 @@
 import pg from "pg";
 import { getConnectionString as getNetlifyDbUrl } from "@netlify/database";
 import { SEED_DEALS } from "./seed.mjs";
+import {
+  buildCleanDeliverableSvg,
+  decryptDeliverableWithPreimage,
+  encryptDeliverableWithPreimage,
+} from "./fiber.mjs";
 
 const { Pool } = pg;
 
@@ -201,7 +206,7 @@ export async function createDealRecord(deal, eventPayload) {
     [
       deal.id, deal.title, deal.corridor, deal.clientName, deal.creatorName, deal.asset,
       deal.amountUnits, deal.usdEstimate, deal.status, deal.paymentHash, deal.paymentPreimage,
-      false, deal.invoiceAddress, deal.channelId, "", "", deal.deliveryPalette, deal.fiberMode, null,
+      false, deal.invoiceAddress, deal.channelId, deal.deliveryTitle || "", deal.deliveryNotes || "", deal.deliveryPalette, deal.fiberMode, null,
     ]
   );
   await db.query(
@@ -278,7 +283,29 @@ export async function listProofEvents(limit = 25) {
 }
 
 export function sanitizeDeal(d) {
-  // Never leak payment_preimage before SETTLED!
+  // Never leak payment_preimage or clean deliverable SVG before SETTLED!
+  const hasDelivery = Boolean(d.deliveryTitle);
+  let encryptedBundle = null;
+  let cleanDeliverableSvg = null;
+  let aes256Decrypted = false;
+
+  if (hasDelivery && d.paymentPreimage && d.paymentHash) {
+    const rawSvg = buildCleanDeliverableSvg(d);
+    const enc = encryptDeliverableWithPreimage(rawSvg, d.paymentPreimage, d.paymentHash);
+    encryptedBundle = {
+      algorithm: enc.algorithm,
+      keyDerivation: enc.keyDerivation,
+      ivHex: enc.ivHex,
+      authTagHex: enc.authTagHex,
+      ciphertextBytes: enc.ciphertextBytes,
+      ciphertextPreview: enc.ciphertextPreview,
+    };
+    if (d.preimageRevealed) {
+      cleanDeliverableSvg = decryptDeliverableWithPreimage(enc, d.paymentPreimage);
+      aes256Decrypted = true;
+    }
+  }
+
   return {
     id: d.id,
     title: d.title,
@@ -297,6 +324,9 @@ export function sanitizeDeal(d) {
     deliveryTitle: d.deliveryTitle,
     deliveryNotes: d.deliveryNotes,
     deliveryPalette: d.deliveryPalette,
+    encryptedBundle,
+    cleanDeliverableSvg,
+    aes256Decrypted,
     fiberMode: d.fiberMode,
     settlementMs: d.settlementMs,
     createdAt: d.createdAt,

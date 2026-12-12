@@ -56,13 +56,16 @@
       <aside class="sidebar">
         <div class="side-head">
           <h2>Escrow Channels</h2>
-          <button type="button" class="btn-new" id="openNewDealBtn">+ New Deal</button>
+          <div class="side-actions">
+            <button type="button" class="btn-demo" id="spawnDemoBtn" title="Spawn a fresh DELIVERED demo deal ready for 1-click approval">⚡ Demo</button>
+            <button type="button" class="btn-new" id="openNewDealBtn">+ New</button>
+          </div>
         </div>
-        <div class="deal-list" id="dealList"></div>
+        <div class="deal-list" id="dealList"><div class="loading-skel">Loading live Fiber escrows from Postgres…</div></div>
       </aside>
 
       <!-- Right: Active Deal Vault Inspector -->
-      <section class="vault-panel" id="vaultPanel"></section>
+      <section class="vault-panel" id="vaultPanel"><div class="loading-skel">Loading cryptographic HTLC vault…</div></section>
     </section>
 
     <!-- PUBLIC /PROOF LEDGER VIEW -->
